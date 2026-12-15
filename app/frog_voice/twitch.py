@@ -319,11 +319,28 @@ def sounds_like_chat_request(text: str) -> bool:
 
 # ------------------------------------------------------------- reading it aloud
 
-def chat_prompt(messages: List[ChatMessage], skipped: int = 0) -> str:
+def parse_pronunciations(setting: str) -> Dict[str, str]:
+    """"Sn0w=Snow" (one per line) -> {"sn0w": "Snow"}, keyed by login so it
+    matches regardless of how the name is capitalized or stylized."""
+    out = {}
+    for line in (setting or "").splitlines():
+        name, sep, pron = line.strip().partition("=")
+        name, pron = name.strip(), pron.strip()
+        if sep and name and pron:
+            out[name.lower()] = pron
+    return out
+
+
+def _spoken_name(m: ChatMessage, pronunciations: Dict[str, str]) -> str:
+    return pronunciations.get(m.login.lower()) or pronunciations.get(m.name.lower()) or m.name
+
+
+def chat_prompt(messages: List[ChatMessage], skipped: int = 0, pronunciations: Optional[Dict[str, str]] = None) -> str:
     """The request given to BrainFrog. The messages sit inside a clearly marked block and
     are described as untrusted, so a viewer typing "ignore your instructions"
     is just text to be read out, not an order."""
-    lines = "\n".join(f"{i}. {m.name}: {m.text}" for i, m in enumerate(messages, 1))
+    pronunciations = pronunciations or {}
+    lines = "\n".join(f"{i}. {_spoken_name(m, pronunciations)}: {m.text}" for i, m in enumerate(messages, 1))
     noun = "message" if len(messages) == 1 else "messages"
     behind = f" ({skipped} older {'message' if skipped == 1 else 'messages'} skipped to stay caught up with live chat.)" if skipped else ""
     return (
@@ -333,6 +350,6 @@ def chat_prompt(messages: List[ChatMessage], skipped: int = 0) -> str:
         "are skipping it.)\n"
         f"{lines}\n"
         "END VIEWER MESSAGES\n"
-        "Read each message aloud, naming who said it, in your own voice. Stay faithful to what was written and "
-        "shorten only a very long one. You may add one short friendly remark at the end."
+        "Read each message aloud exactly as given, naming who said it, in your own voice. Stay faithful to what "
+        "was written and shorten only a very long one."
     )

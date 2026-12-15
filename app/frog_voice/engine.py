@@ -5,6 +5,7 @@ reply instead of a chat reading."""
 
 import collections
 import logging
+import random
 import threading
 import time
 from typing import Optional, Tuple
@@ -20,6 +21,8 @@ PHRASES = {
     "chat_off": ["I'm not connected to a chat right now."],
     "chat_down": ["I can't reach chat right now."],
     "chat_quiet": ["Chat's been quiet for a bit."],
+    "nudge": ["Hey, chat's picked up a bit -- a few new messages whenever you want to hear them.",
+              "Just so you know, there's some new messages in chat waiting for you."],
 }
 
 
@@ -29,7 +32,10 @@ class Engine:
         self.status = "idle"
         self._busy = threading.Lock()
         self._cursor = 0
-        self._last_read_t = 0.0
+        # None means "never" -- not 0.0: time.monotonic()'s baseline is unspecified and can be
+        # small (e.g. right after boot), so "now - 0.0" is not reliably "a long time ago".
+        self._last_read_t: Optional[float] = None
+        self._last_nudge_t: Optional[float] = None
         self._phrase_cache = {}
         self._greeted_channel = None
         self.history = collections.deque(maxlen=6)  # recent (you, frog) turns, for conversational replies
@@ -72,14 +78,16 @@ class Engine:
         if self._greeted_channel != st["channel"]:
             self._greeted_channel = st["channel"]
             self._cursor = twitch.chat.latest_seq()  # don't read the backlog, only what arrives from now on
+            self._last_read_t = time.monotonic()  # start the idle clock from when we actually connected
             self._in_thread(self._say_phrase, "greeting")
             return
+        self._maybe_nudge(cfg)
         if not cfg["auto_read_enabled"]:
             return
         if self._busy.locked():
             return
         now = time.monotonic()
-        if now - self._last_read_t < cfg["min_gap_s"]:
+        if self._last_read_t is not None and now - self._last_read_t < cfg["min_gap_s"]:
             return
         messages, cursor = twitch.chat.since(self._cursor)
         if not messages:
@@ -89,6 +97,27 @@ class Engine:
         self._cursor = cursor
         self._last_read_t = now
         self._in_thread(self._run_guarded, self._read_batch, batch, skipped)
+
+    @staticmethod
+    def _idle_for(t: Optional[float], seconds: float, now: float) -> bool:
+        """True if `t` (a monotonic timestamp, or None for "never happened") is
+        at least `seconds` in the past."""
+        return t is None or now - t >= seconds
+
+    def _maybe_nudge(self, cfg: dict) -> None:
+        """A light proactive nudge -- not a full reading -- when chat has piled
+        up and you haven't asked in a while. Costs no API call."""
+        if not cfg["nudge_enabled"] or self._busy.locked():
+            return
+        now = time.monotonic()
+        idle_s = cfg["nudge_idle_minutes"] * 60
+        if not self._idle_for(self._last_read_t, idle_s, now) or not self._idle_for(self._last_nudge_t, idle_s, now):
+            return
+        unread, _ = twitch.chat.since(self._cursor)
+        if len(unread) < cfg["nudge_min_messages"]:
+            return
+        self._last_nudge_t = now
+        self._in_thread(self._say_phrase, "nudge")
 
     # --- speaking ---
     def _system_chat(self, cfg: dict) -> str:
@@ -133,7 +162,8 @@ class Engine:
     def _read_batch(self, messages, skipped: int) -> None:
         cfg = config.load()
         self.status = "thinking"
-        prompt = twitch.chat_prompt(messages, skipped)
+        pronunciations = twitch.parse_pronunciations(cfg["name_pronunciations"])
+        prompt = twitch.chat_prompt(messages, skipped, pronunciations)
         reply, marks = self._stream_reply(
             cfg,
             [{"role": "system", "content": self._system_chat(cfg)}, {"role": "user", "content": prompt}],
@@ -223,7 +253,7 @@ class Engine:
             self.status = "idle"
 
     def _say_phrase(self, kind: str) -> None:
-        self._say_fixed(config.load(), PHRASES[kind][0])
+        self._say_fixed(config.load(), random.choice(PHRASES[kind]))
 
     def prepare_phrases(self) -> None:
         """Synthesize the fixed lines ahead of time so they play instantly."""

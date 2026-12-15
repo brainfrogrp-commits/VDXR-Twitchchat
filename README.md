@@ -29,6 +29,11 @@ audio-related leaves your PC. You can also turn on automatic reading of every ne
 if you'd rather not ask each time, though that can talk over your game at a bad moment,
 which is why it's off by default.
 
+If you'd rather not turn on full auto-reading, **nudges** are a middle ground: a short,
+free heads-up ("chat's picked up a bit") when enough new messages have piled up and you
+haven't asked in a while -- not a full reading, and no API call, just a signal that it's
+worth asking.
+
 ## Run (Windows)
 1. Install Python 3.10+.
 2. Double-click **`START_BRAINFROG.bat`** in this folder. If double-clicking a `.bat` does
@@ -55,7 +60,8 @@ repo. The server only listens on localhost.
 |---|---|
 | Voice (Inworld) | API key, which voice BrainFrog speaks with, speaking rate, volume. **Preview voice** plays a test line with the current settings. |
 | Brain (OpenRouter) | API key, model, and an optional free-text box for extra personality notes (e.g. "mention my channel name sometimes"). |
-| Twitch chat | Enable/disable, channel name, how many messages get read per batch, the bot-ignore list, a custom blocked-words list, the slur filter toggle, and an opt-in "also read automatically whenever new messages arrive" switch (off by default). **Read chat now** forces an immediate reading. |
+| Twitch chat | Enable/disable, channel name, how many messages get read per batch, the bot-ignore list, a custom blocked-words list, how to pronounce tricky usernames, the slur filter toggle, and an opt-in "also read automatically whenever new messages arrive" switch (off by default). **Read chat now** forces an immediate reading. |
+| Nudges | Enable/disable, how many unread messages it takes, and how many idle minutes it takes, before BrainFrog gives a free heads-up that chat has piled up. |
 | Wake word | Enable/disable the mic listener, the wake word itself (default "brainfrog"), the local speech-recognition model size, mic sensitivity, a live mic-level meter, and an **Ask** box to try a question without a mic. |
 
 ## Persona

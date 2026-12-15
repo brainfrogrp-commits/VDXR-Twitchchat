@@ -181,5 +181,84 @@ class TickCursor(unittest.TestCase):
         spawn.assert_not_called()
 
 
+class Nudge(unittest.TestCase):
+    """A light proactive heads-up when chat has piled up and it's been a
+    while since the last ask -- no API call, just a fixed phrase."""
+
+    def cfg(self, **over):
+        base = dict(CFG, nudge_enabled=True, nudge_min_messages=3, nudge_idle_minutes=10)
+        base.update(over)
+        return base
+
+    def test_nudges_when_enough_messages_and_idle_long_enough(self):
+        eng = engine_mod.Engine()
+        now = time.monotonic()
+        eng._last_read_t = now - 700  # well past the 10-minute (600s) idle threshold
+        chat = FakeChat(messages=[message(i, f"U{i}", "hi") for i in range(1, 4)])
+        spawned = []
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread", lambda fn, *a: spawned.append((fn, a))):
+            eng._maybe_nudge(self.cfg())
+        self.assertEqual(spawned, [(eng._say_phrase, ("nudge",))])
+
+    def test_no_nudge_when_disabled(self):
+        eng = engine_mod.Engine()
+        eng._last_read_t = time.monotonic() - 700
+        chat = FakeChat(messages=[message(i, f"U{i}", "hi") for i in range(1, 4)])
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread") as spawn:
+            eng._maybe_nudge(self.cfg(nudge_enabled=False))
+        spawn.assert_not_called()
+
+    def test_no_nudge_below_the_message_threshold(self):
+        eng = engine_mod.Engine()
+        eng._last_read_t = time.monotonic() - 700
+        chat = FakeChat(messages=[message(1, "a", "hi"), message(2, "b", "yo")])  # only 2, need 3
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread") as spawn:
+            eng._maybe_nudge(self.cfg())
+        spawn.assert_not_called()
+
+    def test_no_nudge_if_you_asked_recently(self):
+        eng = engine_mod.Engine()
+        eng._last_read_t = time.monotonic() - 30  # well under the idle threshold
+        chat = FakeChat(messages=[message(i, f"U{i}", "hi") for i in range(1, 4)])
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread") as spawn:
+            eng._maybe_nudge(self.cfg())
+        spawn.assert_not_called()
+
+    def test_does_not_nudge_again_before_another_idle_period_passes(self):
+        eng = engine_mod.Engine()
+        eng._last_read_t = time.monotonic() - 700
+        eng._last_nudge_t = time.monotonic() - 30  # nudged recently
+        chat = FakeChat(messages=[message(i, f"U{i}", "hi") for i in range(1, 4)])
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread") as spawn:
+            eng._maybe_nudge(self.cfg())
+        spawn.assert_not_called()
+
+    def test_no_nudge_while_busy(self):
+        eng = engine_mod.Engine()
+        eng._last_read_t = time.monotonic() - 700
+        chat = FakeChat(messages=[message(i, f"U{i}", "hi") for i in range(1, 4)])
+        eng._busy.acquire()
+        self.addCleanup(eng._busy.release)
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread") as spawn:
+            eng._maybe_nudge(self.cfg())
+        spawn.assert_not_called()
+
+    def test_nudging_does_not_advance_the_cursor(self):
+        # the messages are still unread -- a nudge is a heads-up, not a reading
+        eng = engine_mod.Engine()
+        eng._last_read_t = time.monotonic() - 700
+        chat = FakeChat(messages=[message(i, f"U{i}", "hi") for i in range(1, 4)])
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(eng, "_in_thread"):
+            eng._maybe_nudge(self.cfg())
+        self.assertEqual(eng._cursor, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

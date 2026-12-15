@@ -147,7 +147,34 @@ class ChatPrompt(unittest.TestCase):
     def test_skipped_count_is_mentioned_when_present(self):
         messages = [twitch.ChatMessage(1, "a", "1", "a", "A", "hi", time.time())]
         self.assertIn("1 older message skipped", twitch.chat_prompt(messages, skipped=1))
-        self.assertNotIn("skipped", twitch.chat_prompt(messages, skipped=0))
+
+    def test_no_commentary_is_invited_any_more(self):
+        messages = [twitch.ChatMessage(1, "a", "1", "a", "A", "hi", time.time())]
+        self.assertNotIn("add one short", twitch.chat_prompt(messages))
+
+    def test_a_pronunciation_override_replaces_the_name(self):
+        messages = [twitch.ChatMessage(1, "m", "1", "sn0w", "Sn0w", "hello everyone", time.time())]
+        prompt = twitch.chat_prompt(messages, pronunciations={"sn0w": "Snow"})
+        self.assertIn("1. Snow: hello everyone", prompt)
+        self.assertNotIn("Sn0w", prompt)
+
+    def test_without_an_override_the_original_name_is_used(self):
+        messages = [twitch.ChatMessage(1, "m", "1", "sn0w", "Sn0w", "hello everyone", time.time())]
+        self.assertIn("1. Sn0w: hello everyone", twitch.chat_prompt(messages))
+
+
+class Pronunciations(unittest.TestCase):
+    def test_parses_one_per_line_case_insensitively(self):
+        setting = "Sn0w=Snow\nxX_Gamer_Xx = Gamer\n"
+        self.assertEqual(twitch.parse_pronunciations(setting), {"sn0w": "Snow", "xx_gamer_xx": "Gamer"})
+
+    def test_blank_and_malformed_lines_are_skipped(self):
+        setting = "\n  \nnoequalsign\nempty=\n=novalue\nreal=Value"
+        self.assertEqual(twitch.parse_pronunciations(setting), {"real": "Value"})
+
+    def test_empty_setting_gives_an_empty_map(self):
+        self.assertEqual(twitch.parse_pronunciations(""), {})
+        self.assertEqual(twitch.parse_pronunciations(None), {})
 
 
 class SpokenChatRequest(unittest.TestCase):

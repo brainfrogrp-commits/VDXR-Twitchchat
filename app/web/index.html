@@ -75,6 +75,9 @@
     <input type="text" id="twitch_ignore_users">
     <label>Never read messages containing these words (comma separated)</label>
     <input type="text" id="twitch_blocked_words" placeholder="optional">
+    <label>How to say tricky viewer names (one per line: name=how to say it)</label>
+    <textarea id="name_pronunciations" placeholder="Sn0w=Snow&#10;xX_Gamer_Xx=Gamer"></textarea>
+    <div class="sub" style="margin:6px 0 0">Matches the username regardless of capitalization. Only changes how it's spoken, not how it's matched elsewhere (ignore list, etc).</div>
     <div class="switch"><input type="checkbox" id="auto_read_enabled"><span>Also read automatically whenever new messages arrive</span></div>
     <div class="sub" style="margin:6px 0 0">Off by default: reading on every single new message can talk over your game at a bad moment. With this off, BrainFrog only reads when you say the wake word below (or ask "what's chat saying").</div>
     <label>Minimum seconds between automatic readings (only used if the above is on)</label>
@@ -85,6 +88,16 @@
     </div>
     <label>Latest chat messages</label>
     <div id="chatList" style="background:#0e1611;border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px;font-size:14px"></div>
+  </section>
+
+  <section>
+    <h2>Nudges</h2>
+    <div class="switch" style="margin-top:0"><input type="checkbox" id="nudge_enabled"><span>Let BrainFrog know when chat has piled up</span></div>
+    <div class="sub" style="margin:6px 0 0">A short heads-up (not a full reading, no API call) when enough new messages have built up and you haven't asked in a while. Useful when auto-read above is off.</div>
+    <div class="row">
+      <div><label>Nudge if at least this many new messages are waiting</label><input type="number" id="nudge_min_messages" min="1" max="50"></div>
+      <div><label>...and you haven't asked in this many minutes</label><input type="number" id="nudge_idle_minutes" min="1" max="180"></div>
+    </div>
   </section>
 
   <section>
@@ -121,9 +134,9 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ['twitch_channel','max_batch','min_gap_s','twitch_ignore_users','twitch_blocked_words','inworld_voice_id','inworld_model_id','speaking_rate','volume','openrouter_model','persona_extra','wake_word','whisper_model_size','vad_threshold','vad_silence_s'];
+const FIELDS = ['twitch_channel','max_batch','min_gap_s','twitch_ignore_users','twitch_blocked_words','name_pronunciations','inworld_voice_id','inworld_model_id','speaking_rate','volume','openrouter_model','persona_extra','wake_word','whisper_model_size','vad_threshold','vad_silence_s','nudge_min_messages','nudge_idle_minutes'];
 const SECRETS = ['inworld_api_key','openrouter_api_key'];
-const SWITCHES = ['twitch_enabled','twitch_filter_slurs','auto_read_enabled','wake_word_enabled'];
+const SWITCHES = ['twitch_enabled','twitch_filter_slurs','auto_read_enabled','wake_word_enabled','nudge_enabled'];
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});

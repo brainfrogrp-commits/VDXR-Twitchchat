@@ -34,6 +34,10 @@ DEFAULTS = {
     "whisper_model_size": "base.en",
     "vad_threshold": 0.02,
     "vad_silence_s": 0.8,
+    "name_pronunciations": "",  # one per line: "Sn0w=Snow"
+    "nudge_enabled": True,  # proactively mention that chat has piled up, instead of waiting to be asked
+    "nudge_min_messages": 3,
+    "nudge_idle_minutes": 10,
 }
 
 _lock = threading.Lock()
