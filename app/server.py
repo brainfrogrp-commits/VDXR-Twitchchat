@@ -103,6 +103,23 @@ def chat_status():
     )
 
 
+@app.get("/api/version")
+def version():
+    """Which build and folder is actually running. If this doesn't match what
+    `git log -1` shows in this folder, an old server (from before the last
+    update) is still bound to the port -- close that console window and
+    relaunch, or this page will keep talking to the old code."""
+    import subprocess
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        build = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=here, capture_output=True,
+                               text=True, timeout=3).stdout.strip() or "unknown"
+    except Exception:
+        build = "unknown (no git)"
+    return jsonify(build=build, folder=here)
+
+
 @app.get("/api/status")
 def status():
     return jsonify(
@@ -161,8 +178,10 @@ def already_running(port: int) -> bool:
 
 if __name__ == "__main__":
     if already_running(PORT):
-        print("\nBrainFrog Voice is ALREADY RUNNING (another window, maybe from an older folder).")
-        print("Close every black console window running it, then start this again.")
+        print("\nBrainFrog Voice is ALREADY RUNNING (another window, maybe from before your last git pull).")
+        print("That old window is what your browser is actually talking to -- close every black console")
+        print("window running it, THEN start this again. Otherwise new settings (like name pronunciations)")
+        print("won't be recognized even though the page shows them.")
         print(f"To find it:  netstat -ano | findstr {PORT}   then   taskkill /PID <number> /F\n")
         raise SystemExit(1)
     twitch.chat.apply(config.load())

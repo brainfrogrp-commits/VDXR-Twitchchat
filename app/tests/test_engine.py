@@ -111,8 +111,15 @@ class EngineCase(unittest.TestCase):
         self.assertEqual(self.spoken, [engine_mod.PHRASES["chat_quiet"][0]])
 
     def test_read_now_advances_the_cursor_past_what_it_just_read(self):
+        # Only cursor bookkeeping is under test here, so the actual LLM+TTS
+        # reading is prevented from spawning a real thread: an unjoined
+        # background thread can outlive this test and, since the mocks it
+        # calls are patched onto shared modules (not per-test state), leak
+        # extra appends into whichever test's setUp() has repatched them by
+        # the time it actually runs.
         chat = FakeChat(messages=[message(1, "dude1", "say fruit")])
-        with mock.patch.object(engine_mod.twitch, "chat", chat):
+        with mock.patch.object(engine_mod.twitch, "chat", chat), \
+             mock.patch.object(self.engine, "_in_thread"):
             self.engine.read_now()
         self.assertEqual(self.engine._cursor, 1)
 

@@ -131,6 +131,7 @@
   </section>
 
   <button id="save">Save settings</button> <span id="saveMsg" class="sub"></span>
+  <div id="version" class="sub" style="margin-top:18px;font-size:12px"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -145,8 +146,11 @@ async function api(path, body) {
 
 async function loadConfig() {
   const c = await api('/api/config');
-  FIELDS.forEach(f => $(f).value = c[f]);
-  SWITCHES.forEach(f => $(f).checked = c[f]);
+  // c[f] can come back undefined if this page is newer than the server actually
+  // running (e.g. a server from before the last update is still bound to the
+  // port) -- fall back to blank instead of literally writing "undefined" in.
+  FIELDS.forEach(f => $(f).value = c[f] ?? '');
+  SWITCHES.forEach(f => $(f).checked = !!c[f]);
   $('hasInworld').textContent = c.has_inworld_api_key ? 'saved' : 'not set';
   $('hasInworld').className = 'pill ' + (c.has_inworld_api_key ? 'ok' : 'err');
   $('hasOpenrouter').textContent = c.has_openrouter_api_key ? 'saved' : 'not set';
@@ -218,6 +222,7 @@ async function pollChat() {
 }
 setInterval(pollChat, 2000); pollChat();
 loadConfig(); poll(); setInterval(poll, 800);
+api('/api/version').then(v => $('version').textContent = `Build ${v.build} | running from ${v.folder}`);
 </script>
 </body>
 </html>
