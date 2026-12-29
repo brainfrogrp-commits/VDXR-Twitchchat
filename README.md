@@ -81,6 +81,15 @@ removed from what BrainFrog has buffered, so he can't read out something that wa
 down. None of this is a guarantee against a determined viewer -- keep an eye on your
 blocked-words list if this is live on stream.
 
+## If you see a "Connection aborted" / "RemoteDisconnected" error
+This means a request to OpenRouter or Inworld failed before getting any response back --
+usually because the connection had been sitting idle (BrainFrog now only calls out on
+request, not continuously) and something in between, like a router or a firewall, closed
+it without telling either side. `frog_voice/http.py` retries this automatically (it's safe
+to retry, since the original request never reached the server), so one of these in the
+Activity log is just that happening once and then succeeding. It's only worth a second
+look if it happens on every single attempt.
+
 ## Tests
 ```
 cd app && python -m unittest discover -s tests
@@ -99,6 +108,7 @@ app/
     wake.py              Mic listener: VAD segmentation + wake-word/chat-request detection
     llm.py               OpenRouter chat completions (streaming)
     inworld.py            Inworld text-to-speech
+    http.py               Shared requests.Session with retry-on-dropped-connection
     pipeline.py           Streams LLM sentences into TTS with no gaps between them
     streaming.py          Turns a token stream into whole sentences
     speech_io.py          MP3 playback + local speech-to-text (faster-whisper)

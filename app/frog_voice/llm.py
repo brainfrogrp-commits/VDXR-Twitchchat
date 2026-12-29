@@ -3,7 +3,7 @@
 import json
 from typing import Iterator, List
 
-import requests
+from frog_voice.http import new_session
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -12,8 +12,9 @@ class LlmError(RuntimeError):
     pass
 
 
-# one shared connection pool: reusing the TLS connection saves a handshake per request
-_session = requests.Session()
+# one shared connection pool (reusing the TLS connection saves a handshake per
+# request), hardened to retry if a pooled connection was dropped while idle
+_session = new_session()
 
 
 def _headers(cfg: dict) -> dict:

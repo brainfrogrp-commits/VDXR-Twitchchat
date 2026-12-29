@@ -6,7 +6,7 @@ import json
 import re
 from typing import Iterator, List
 
-import requests
+from frog_voice.http import new_session
 
 SYNTHESIZE_PATH = "/tts/v1/voice:stream"
 VOICES_PATH = "/tts/v1/voices"
@@ -17,7 +17,9 @@ class InworldError(RuntimeError):
     pass
 
 
-_session = requests.Session()  # reused connection: skips a TLS handshake per sentence
+# reused connection (skips a TLS handshake per sentence), hardened to retry if
+# a pooled connection was dropped while idle
+_session = new_session()
 
 
 def _headers(cfg: dict) -> dict:
@@ -88,7 +90,7 @@ def synthesize(cfg: dict, text: str, voice_id: str = "") -> Iterator[bytes]:
 def list_voices(cfg: dict) -> list:
     """Voices available to this account. The exact list endpoint isn't
     confirmed against live docs, so the page also accepts a typed Voice ID."""
-    resp = requests.get(cfg["inworld_base_url"].rstrip("/") + VOICES_PATH, headers=_headers(cfg), timeout=20)
+    resp = _session.get(cfg["inworld_base_url"].rstrip("/") + VOICES_PATH, headers=_headers(cfg), timeout=20)
     if resp.status_code != 200:
         raise InworldError(f"Couldn't list voices ({resp.status_code}): {resp.text[:300]}")
     data = resp.json()
